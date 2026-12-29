@@ -1,25 +1,19 @@
-# Ambiente virtual
+# Ambientes virtuais
 .venv/
 venv/
 Back/.venv/
 Back/venv/
 
-# VSCode
-.vscode/
-
 # Variáveis de ambiente
 .env
+.env.local
+
+# Banco de dados local
+*.db
 
 # Python cache
 __pycache__/
 *.pyc
 
-# venv
-.venv/
-venv/
-Back/.venv/
-Back/venv/
-
-# vscode
+# Editor
 .vscode/
-front/public/img/WhatsApp Image 2026-03-05 at 19.58.02.jpg
