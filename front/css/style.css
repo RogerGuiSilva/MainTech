@@ -312,6 +312,12 @@ html, body, #root {
   padding: 0;
 }
 
+/* Preserva o deslocamento superior (0.67em de um h1 de 2em) que antes vinha
+   de um <h1> vazio inválido no index.html. */
+#root {
+  margin-top: 21.4375px;
+}
+
 body {
    background-color: #0f172a; 
   color: #e2e8f0;
