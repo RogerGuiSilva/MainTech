@@ -32,14 +32,19 @@ export default function NovoEquipamento() {
       })
 
     })
-      .then(res => res.json())
+      .then(res =>
+        res.json().then(data => {
+          if (!res.ok) throw new Error(data.erro || "Erro ao salvar");
+        })
+      )
       .then(() => {
 
         alert("Equipamento cadastrado!");
 
         navigate("/equipamentos");
 
-      });
+      })
+      .catch(err => alert(err.message));
 
   };
 

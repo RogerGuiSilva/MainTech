@@ -55,14 +55,19 @@ export default function EditarFalha() {
         data_ocorrencia: data
       })
     })
-      .then(res => res.json())
+      .then(res =>
+        res.json().then(data => {
+          if (!res.ok) throw new Error(data.erro || "Erro ao salvar");
+        })
+      )
       .then(() => {
 
         alert("Falha atualizada!");
 
         navigate("/falhas");
 
-      });
+      })
+      .catch(err => alert(err.message));
 
   }
 
