@@ -6,14 +6,16 @@ def inserir_equipamento(nome, setor, tipo, status):
         return "Erro: nome, setor, tipo e status são obrigatórios"
 
     conn = get_connection()
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    cursor.execute("""
-        INSERT INTO equipamentos (nome, setor, tipo, status)
-        VALUES (?, ?, ?, ?)
-    """, (nome, setor, tipo, status))
+        cursor.execute("""
+            INSERT INTO equipamentos (nome, setor, tipo, status)
+            VALUES (?, ?, ?, ?)
+        """, (nome, setor, tipo, status))
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
     return "OK: equipamento inserido"

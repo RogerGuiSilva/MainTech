@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function Maquinas() {
 
@@ -10,7 +11,7 @@ export default function Maquinas() {
 
   useEffect(() => {
 
-    fetch("http://localhost:5000/maquinas")
+    apiFetch("/maquinas")
       .then(res => res.json())
       .then(data => {
 
@@ -35,7 +36,7 @@ export default function Maquinas() {
 
   if (!confirmar) return;
 
-  fetch(`http://localhost:5000/maquinas/${id}`, {
+  apiFetch(`/maquinas/${id}`, {
     method: "DELETE"
   })
     .then(res => {

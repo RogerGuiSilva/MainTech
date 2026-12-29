@@ -1,22 +1,20 @@
 from app.maquinas import inserir_maquina
-from app.dataBase.db import get_connection
+from app.dataBase.db import get_connection, init_db
+
+TABELAS_PERMITIDAS = {"maquinas", "equipamentos"}
 
 
 def tabela_tem_dados(nome_tabela: str) -> bool:
+    if nome_tabela not in TABELAS_PERMITIDAS:
+        raise ValueError(f"Tabela inválida: {nome_tabela}")
 
     conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute(f"""
-        SELECT COUNT(*)
-        FROM {nome_tabela}
-    """)
-
-    qtd = cursor.fetchone()[0]
-
-    conn.close()
-
-    return qtd > 0
+    try:
+        cursor = conn.cursor()
+        cursor.execute(f"SELECT COUNT(*) FROM {nome_tabela}")
+        return cursor.fetchone()[0] > 0
+    finally:
+        conn.close()
 
 
 def seed_maquinas():
@@ -85,7 +83,5 @@ def seed_maquinas():
 
 
 if __name__ == "__main__":
-
+    init_db()
     seed_maquinas()
-
-   

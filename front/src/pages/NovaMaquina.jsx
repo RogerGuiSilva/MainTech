@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function NovaMaquina() {
 
@@ -15,7 +16,7 @@ export default function NovaMaquina() {
 
     e.preventDefault();
 
-    fetch("http://localhost:5000/maquinas", {
+    apiFetch("/maquinas", {
 
       method: "POST",
 

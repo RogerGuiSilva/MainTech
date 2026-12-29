@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function Equipamentos() {
 
@@ -14,7 +15,7 @@ export default function Equipamentos() {
 
     function carregarEquipamentos() {
 
-      fetch("http://localhost:5000/equipamentos")
+      apiFetch("/equipamentos")
         .then(res => res.json())
         .then(data => {
 
@@ -53,7 +54,7 @@ export default function Equipamentos() {
 
   if (!confirmar) return;
 
-  fetch(`http://localhost:5000/equipamentos/${id}`, {
+  apiFetch(`/equipamentos/${id}`, {
     method: "DELETE"
   })
     .then(res => {

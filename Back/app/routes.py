@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, request
+from datetime import datetime
+
+from flask import Blueprint, abort, jsonify, request
 from app.dataBase.db import get_connection
 from app.falhas import inserir_falha
 
@@ -19,6 +21,75 @@ STATUS_MAQUINA = {
     "EM_USO",
     "PARADA"
 }
+
+STATUS_EQUIPAMENTO = STATUS_MAQUINA
+
+LIMITES_TEXTO = {
+    "nome": 100,
+    "setor": 50,
+    "tipo": 50,
+    "gravidade": 30,
+    "descricao": 500
+}
+
+
+def obter_json():
+    """Retorna o corpo JSON garantindo que seja um objeto (dict)."""
+
+    dados = request.get_json(silent=True)
+
+    if not isinstance(dados, dict):
+        abort(400, description="Corpo da requisição deve ser um objeto JSON")
+
+    return dados
+
+
+def validar_textos(dados, campos):
+    """Valida (e normaliza com strip) campos de texto. Retorna msg de erro ou None."""
+
+    for campo in campos:
+
+        valor = dados.get(campo)
+
+        if not isinstance(valor, str):
+            return f"Campo '{campo}' é obrigatório e deve ser texto"
+
+        valor = valor.strip()
+
+        if not valor:
+            return f"Campo '{campo}' é obrigatório"
+
+        limite = LIMITES_TEXTO[campo]
+
+        if len(valor) > limite:
+            return f"Campo '{campo}' excede {limite} caracteres"
+
+        dados[campo] = valor
+
+    return None
+
+
+def validar_data(valor):
+    """Aceita apenas datas no formato YYYY-MM-DD."""
+
+    if not isinstance(valor, str):
+        return "Campo 'data_ocorrencia' deve ser uma data no formato AAAA-MM-DD"
+
+    try:
+        datetime.strptime(valor.strip(), "%Y-%m-%d")
+    except ValueError:
+        return "Campo 'data_ocorrencia' deve ser uma data válida no formato AAAA-MM-DD"
+
+    return None
+
+
+def id_valido(valor):
+    return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def erro_400(mensagem):
+    return jsonify({"erro": mensagem}), 400
+
 
 TRANSICOES_VALIDAS = {
     "ANALISE": {
@@ -208,7 +279,7 @@ def get_equipamentos():
 @bp.route("/equipamentos", methods=["POST"])
 def criar_equipamento():
 
-    dados = request.get_json() or {}
+    dados = obter_json()
 
     campos = ["nome", "setor", "tipo", "status"]
 
@@ -219,7 +290,17 @@ def criar_equipamento():
                 "erro": f"Campo '{campo}' é obrigatório"
             }), 400
 
+    erro = validar_textos(dados, ["nome", "setor", "tipo"])
+
+    if erro:
+        return erro_400(erro)
+
     status = str(dados["status"]).strip().upper()
+
+    if status not in STATUS_EQUIPAMENTO:
+        return jsonify({
+            "erro": f"Status inválido: {sorted(STATUS_EQUIPAMENTO)}"
+        }), 400
 
     conn = get_connection()
     cursor = conn.cursor()
@@ -291,7 +372,7 @@ def get_maquinas():
 @bp.route("/maquinas", methods=["POST"])
 def criar_maquina():
 
-    dados = request.get_json() or {}
+    dados = obter_json()
 
     campos = ["nome", "setor", "tipo", "status"]
 
@@ -301,6 +382,11 @@ def criar_maquina():
             return jsonify({
                 "erro": f"Campo '{campo}' é obrigatório"
             }), 400
+
+    erro = validar_textos(dados, ["nome", "setor", "tipo"])
+
+    if erro:
+        return erro_400(erro)
 
     status = str(dados["status"]).strip().upper()
 
@@ -494,7 +580,7 @@ def listar_historico_falhas():
 @bp.route("/falhas", methods=["POST"])
 def criar_falha_route():
 
-    dados = request.get_json() or {}
+    dados = obter_json()
 
     campos = [
         "descricao",
@@ -511,6 +597,16 @@ def criar_falha_route():
                 "erro": f"Campo '{campo}' é obrigatório"
             }), 400
 
+    erro = validar_textos(dados, ["descricao", "tipo", "gravidade"])
+
+    if erro:
+        return erro_400(erro)
+
+    erro = validar_data(dados["data_ocorrencia"])
+
+    if erro:
+        return erro_400(erro)
+
     status = str(dados["status"]).strip().upper()
 
     if status not in STATUS_FALHA:
@@ -521,6 +617,10 @@ def criar_falha_route():
 
     maquina_id = dados.get("maquina_id")
     equipamento_id = dados.get("equipamento_id")
+
+    for valor in (maquina_id, equipamento_id):
+        if valor is not None and not id_valido(valor):
+            return erro_400("maquina_id/equipamento_id devem ser inteiros")
 
     if maquina_id is None and equipamento_id is None:
 
@@ -538,7 +638,7 @@ def criar_falha_route():
         descricao=dados["descricao"],
         tipo=dados["tipo"],
         gravidade=dados["gravidade"],
-        data_ocorrencia=dados["data_ocorrencia"],
+        data_ocorrencia=dados["data_ocorrencia"].strip(),
         status=status,
         maquina_id=maquina_id,
         equipamento_id=equipamento_id
@@ -594,7 +694,7 @@ def obter_falha(falha_id):
 @bp.route("/falhas/<int:falha_id>/status", methods=["PATCH"])
 def atualizar_status_falha(falha_id):
 
-    dados = request.get_json() or {}
+    dados = obter_json()
 
     if "status" not in dados:
 
@@ -683,7 +783,7 @@ def atualizar_status_falha(falha_id):
 @bp.route("/falhas/<int:falha_id>", methods=["PUT"])
 def atualizar_falha(falha_id):
 
-    dados = request.get_json() or {}
+    dados = obter_json()
 
     if "maquina_id" in dados or "equipamento_id" in dados:
 
@@ -710,6 +810,22 @@ def atualizar_falha(falha_id):
         return jsonify({
             "erro": "Nenhum campo válido enviado"
         }), 400
+
+    campos_texto = [c for c in ("descricao", "tipo", "gravidade") if c in updates]
+
+    erro = validar_textos(updates, campos_texto)
+
+    if erro:
+        return erro_400(erro)
+
+    if "data_ocorrencia" in updates:
+
+        erro = validar_data(updates["data_ocorrencia"])
+
+        if erro:
+            return erro_400(erro)
+
+        updates["data_ocorrencia"] = updates["data_ocorrencia"].strip()
 
     if "status" in updates:
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function Historico() {
 
@@ -8,7 +9,7 @@ export default function Historico() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("http://localhost:5000/falhas/historico")
+    apiFetch("/falhas/historico")
       .then(res => res.json())
       .then(data => {
         setFalhas(data);

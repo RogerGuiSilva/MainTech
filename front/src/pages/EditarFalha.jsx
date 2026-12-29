@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function EditarFalha() {
 
@@ -18,7 +19,7 @@ export default function EditarFalha() {
 
   useEffect(() => {
 
-    fetch(`http://localhost:5000/falhas/${id}`)
+    apiFetch(`/falhas/${id}`)
       .then(res => res.json())
       .then(falha => {
 
@@ -39,7 +40,7 @@ export default function EditarFalha() {
 
     e.preventDefault();
 
-    fetch(`http://localhost:5000/falhas/${id}`, {
+    apiFetch(`/falhas/${id}`, {
       method: "PUT",
 
       headers: {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function NovoEquipamento() {
 
@@ -15,7 +16,7 @@ export default function NovoEquipamento() {
 
     e.preventDefault();
 
-    fetch("http://localhost:5000/equipamentos", {
+    apiFetch("/equipamentos", {
 
       method: "POST",
 

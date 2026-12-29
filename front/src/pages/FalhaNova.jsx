@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function FalhaNova() {
 
@@ -20,12 +21,12 @@ export default function FalhaNova() {
 
   useEffect(() => {
 
-    fetch("http://localhost:5000/maquinas")
+    apiFetch("/maquinas")
       .then(res => res.json())
       .then(data => setMaquinas(data))
       .catch(err => console.error(err));
 
-    fetch("http://localhost:5000/equipamentos")
+    apiFetch("/equipamentos")
       .then(res => res.json())
       .then(data => setEquipamentos(data))
       .catch(err => console.error(err));
@@ -46,7 +47,7 @@ export default function FalhaNova() {
       return;
     }
 
-    fetch("http://localhost:5000/falhas", {
+    apiFetch("/falhas", {
       method: "POST",
 
       headers: {

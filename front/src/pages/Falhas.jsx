@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "../../css/style.css";
+import { apiFetch } from "../api";
 
 export default function Falhas() {
 
@@ -9,7 +10,7 @@ export default function Falhas() {
   const [busca, setBusca] = useState("");
 
   useEffect(() => {
-    fetch("http://localhost:5000/falhas")
+    apiFetch("/falhas")
       .then(res => res.json())
       .then(data => {
         setFalhas(Array.isArray(data) ? data : []);

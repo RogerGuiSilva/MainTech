@@ -2,6 +2,8 @@ import "../../css/style.css";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
+import { apiFetch } from "../api";
+
 import {
   PieChart,
   Pie,
@@ -26,22 +28,22 @@ export default function Controle() {
 
   useEffect(() => {
 
-    fetch("http://localhost:5000/maquinas")
+    apiFetch("/maquinas")
       .then(res => res.json())
       .then(data => setMaquinas(data))
       .catch(err => console.error(err));
 
-    fetch("http://localhost:5000/falhas")
+    apiFetch("/falhas")
       .then(res => res.json())
       .then(data => setFalhas(data))
       .catch(err => console.error(err));
 
-    fetch("http://localhost:5000/falhas/historico")
+    apiFetch("/falhas/historico")
       .then(res => res.json())
       .then(data => setHistoricoFalhas(data))
       .catch(err => console.error(err));
 
-    fetch("http://localhost:5000/equipamentos")
+    apiFetch("/equipamentos")
       .then(res => res.json())
       .then(data => setEquipamentos(data))
       .catch(err => console.error(err));
