@@ -240,7 +240,7 @@ O workflow [`ci.yml`](.github/workflows/ci.yml) roda em push e pull request para
 | Backend (Ubuntu, Python 3.11) | `pip install -r requirements-dev.txt`, `pip check`, `pytest` |
 | Frontend (Ubuntu, Node 22) | `npm ci`, `npm run lint`, `npm run build` |
 
-**Execução confirmada:** a [execução 52455046298](https://github.com/RogerGuiSilva/MainTech/actions/runs/52455046298), no commit `7cafd90`, concluiu com sucesso: 24 testes do backend aprovados (na época), `pip check`, ESLint e *build* do React aprovados.
+**Execução confirmada:** a [execução 52552522025](https://github.com/RogerGuiSilva/MainTech/actions/runs/52552522025), no commit `5511a7d`, concluiu com sucesso nas duas jobs, sem avisos de depreciação do Node 20 e com as ações em `@v6`. No backend, o `pip check` e o `pytest` passaram (a suíte tem 42 testes). No frontend, o `npm ci`, o ESLint e o *build* do React passaram. Na execução anterior ([52455046298](https://github.com/RogerGuiSilva/MainTech/actions/runs/52455046298), commit `7cafd90`) a suíte tinha 24 testes.
 
 ## Limitações
 
