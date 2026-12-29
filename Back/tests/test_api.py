@@ -227,3 +227,166 @@ def test_cors_aceita_origem_padrao_e_rejeita_desconhecida(client):
 
     negada = client.get("/maquinas", headers={"Origin": "http://evil.example"})
     assert "Access-Control-Allow-Origin" not in negada.headers
+
+
+# ---------- Integridade e regressões direcionadas ----------
+
+def test_excluir_maquina_com_falha_preserva_a_falha_sem_vinculo(client):
+    maquina_id = criar_maquina(client)
+    falha_id = criar_falha(client, maquina_id=maquina_id)
+
+    assert client.delete(f"/maquinas/{maquina_id}").status_code == 200
+
+    falha = client.get(f"/falhas/{falha_id}")
+    assert falha.status_code == 200
+    assert "maquina" not in falha.get_json()
+
+
+def test_excluir_falha_ativa_libera_a_maquina(client):
+    maquina_id = criar_maquina(client)
+    falha_id = criar_falha(client, maquina_id=maquina_id)
+    assert status_maquina(client, maquina_id) == "PARADA"
+
+    assert client.delete(f"/falhas/{falha_id}").status_code == 200
+    assert status_maquina(client, maquina_id) == "DISPONIVEL"
+
+
+def test_maquina_so_libera_quando_todas_as_falhas_ativas_terminam(client):
+    maquina_id = criar_maquina(client)
+    primeira = criar_falha(client, maquina_id=maquina_id)
+    segunda = criar_falha(client, maquina_id=maquina_id, descricao="Outra falha")
+
+    client.patch(f"/falhas/{primeira}/status", json={"status": "RESOLVIDA"})
+    assert status_maquina(client, maquina_id) == "PARADA"
+
+    client.patch(f"/falhas/{segunda}/status", json={"status": "CANCELADA"})
+    assert status_maquina(client, maquina_id) == "DISPONIVEL"
+
+
+def test_chaves_estrangeiras_sao_aplicadas_no_sqlite(app):
+    from app.dataBase.db import get_connection
+
+    conn = get_connection()
+    try:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO falhas (descricao, tipo, gravidade, data_ocorrencia, status, maquina_id) "
+                "VALUES ('d', 't', 'g', '2026-01-01', 'ANALISE', 9999)"
+            )
+    finally:
+        conn.close()
+
+
+def test_cors_aceita_multiplas_origens_configuradas_por_ambiente(db_path, monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000, https://app.exemplo.com")
+    cliente = create_app().test_client()
+
+    for origem in ("http://localhost:3000", "https://app.exemplo.com"):
+        resp = cliente.get("/maquinas", headers={"Origin": origem})
+        assert resp.headers.get("Access-Control-Allow-Origin") == origem
+
+    padrao = cliente.get("/maquinas", headers={"Origin": ORIGEM_PERMITIDA})
+    assert "Access-Control-Allow-Origin" not in padrao.headers
+
+
+# ---------- Consistência PUT x PATCH (máquina de estados) ----------
+
+def ler_falha(client, falha_id):
+    return client.get(f"/falhas/{falha_id}").get_json()
+
+
+def test_put_rejeita_transicao_invalida_e_nao_altera_nada(client):
+    maquina_id = criar_maquina(client)
+    falha_id = criar_falha(client, maquina_id=maquina_id)
+    client.patch(f"/falhas/{falha_id}/status", json={"status": "RESOLVIDA"})
+    antes = ler_falha(client, falha_id)
+
+    resp = client.put(f"/falhas/{falha_id}", json={
+        "descricao": "Tentativa de reabrir",
+        "gravidade": "Baixa",
+        "status": "ANALISE",
+    })
+
+    assert resp.status_code == 400
+    corpo = resp.get_json()
+    assert "Transição inválida" in corpo["erro"]
+    assert corpo["permitidos"] == []
+
+    # nenhuma alteração parcial: os outros campos enviados não foram gravados
+    assert ler_falha(client, falha_id) == antes
+    assert status_maquina(client, maquina_id) == "DISPONIVEL"
+
+
+def test_put_aceita_transicao_valida_e_atualiza_status_da_maquina(client):
+    maquina_id = criar_maquina(client)
+    falha_id = criar_falha(client, maquina_id=maquina_id)
+
+    resp = client.put(f"/falhas/{falha_id}", json={"descricao": "Em reparo", "status": "MANUTENCAO"})
+    assert resp.status_code == 200
+    assert resp.get_json()["status"] == "MANUTENCAO"
+    assert resp.get_json()["descricao"] == "Em reparo"
+    assert status_maquina(client, maquina_id) == "PARADA"
+
+    assert client.put(f"/falhas/{falha_id}", json={"status": "RESOLVIDA"}).status_code == 200
+    assert status_maquina(client, maquina_id) == "DISPONIVEL"
+
+
+def test_put_edita_outros_campos_sem_exigir_status_mesmo_em_estado_final(client):
+    falha_id = criar_falha(client, maquina_id=criar_maquina(client))
+    client.patch(f"/falhas/{falha_id}/status", json={"status": "CANCELADA"})
+
+    resp = client.put(f"/falhas/{falha_id}", json={"gravidade": "Média"})
+
+    assert resp.status_code == 200
+    assert resp.get_json()["gravidade"] == "Média"
+    assert resp.get_json()["status"] == "CANCELADA"
+
+
+def test_put_com_o_mesmo_status_e_permitido(client):
+    falha_id = criar_falha(client, maquina_id=criar_maquina(client))
+
+    resp = client.put(f"/falhas/{falha_id}", json={"descricao": "Mesmo status", "status": "ANALISE"})
+
+    assert resp.status_code == 200
+    assert resp.get_json()["status"] == "ANALISE"
+
+
+@pytest.mark.parametrize("origem, destino, permitido", [
+    ("ANALISE", "MANUTENCAO", True),
+    ("ANALISE", "RESOLVIDA", True),
+    ("ANALISE", "CANCELADA", True),
+    ("MANUTENCAO", "RESOLVIDA", True),
+    ("MANUTENCAO", "CANCELADA", True),
+    ("MANUTENCAO", "ANALISE", False),
+    ("RESOLVIDA", "MANUTENCAO", False),
+    ("CANCELADA", "ANALISE", False),
+])
+def test_put_e_patch_aplicam_a_mesma_regra_de_transicao(client, origem, destino, permitido):
+    def falha_em(status_inicial):
+        falha_id = criar_falha(client, maquina_id=criar_maquina(client, nome=f"M-{status_inicial}-{destino}-{len(client.get('/maquinas').get_json())}"))
+        if status_inicial != "ANALISE":
+            caminho = {"MANUTENCAO": ["MANUTENCAO"], "RESOLVIDA": ["RESOLVIDA"], "CANCELADA": ["CANCELADA"]}[status_inicial]
+            for passo in caminho:
+                assert client.patch(f"/falhas/{falha_id}/status", json={"status": passo}).status_code == 200
+        return falha_id
+
+    via_patch = client.patch(f"/falhas/{falha_em(origem)}/status", json={"status": destino})
+    via_put = client.put(f"/falhas/{falha_em(origem)}", json={"status": destino})
+
+    esperado = 200 if permitido else 400
+    assert via_patch.status_code == esperado
+    assert via_put.status_code == esperado
+    if not permitido:
+        assert via_patch.get_json() == via_put.get_json()
+
+
+def test_patch_continua_rejeitando_transicao_invalida_sem_alterar_a_falha(client):
+    falha_id = criar_falha(client, maquina_id=criar_maquina(client))
+    client.patch(f"/falhas/{falha_id}/status", json={"status": "MANUTENCAO"})
+    antes = ler_falha(client, falha_id)
+
+    resp = client.patch(f"/falhas/{falha_id}/status", json={"status": "ANALISE"})
+
+    assert resp.status_code == 400
+    assert resp.get_json()["permitidos"] == ["CANCELADA", "RESOLVIDA"]
+    assert ler_falha(client, falha_id) == antes
