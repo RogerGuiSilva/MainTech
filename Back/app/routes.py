@@ -109,6 +109,27 @@ TRANSICOES_VALIDAS = {
 }
 
 
+def verificar_transicao(status_atual, novo_status):
+    """Regra única de transição, usada pelo PATCH e pelo PUT.
+
+    Retorna None quando permitida (ou quando não há mudança de status) ou uma
+    resposta JSON 400 quando a transição é inválida.
+    """
+
+    if novo_status == status_atual:
+        return None
+
+    permitidos = TRANSICOES_VALIDAS.get(status_atual, set())
+
+    if novo_status in permitidos:
+        return None
+
+    return jsonify({
+        "erro": f"Transição inválida: {status_atual} -> {novo_status}",
+        "permitidos": sorted(permitidos)
+    }), 400
+
+
 
 def montar_falha_com_join(cursor, falha_id: int):
 
@@ -733,21 +754,13 @@ def atualizar_status_falha(falha_id):
     maquina_id = row[1]
     equipamento_id = row[2]
 
-    if novo_status != status_atual:
+    resposta_invalida = verificar_transicao(status_atual, novo_status)
 
-        permitidos = TRANSICOES_VALIDAS.get(
-            status_atual,
-            set()
-        )
+    if resposta_invalida:
 
-        if novo_status not in permitidos:
+        conn.close()
 
-            conn.close()
-
-            return jsonify({
-                "erro": f"Transição inválida: {status_atual} -> {novo_status}",
-                "permitidos": sorted(list(permitidos))
-            }), 400
+        return resposta_invalida
 
     cursor.execute("""
         UPDATE falhas
@@ -843,7 +856,7 @@ def atualizar_falha(falha_id):
     cursor = conn.cursor()
 
     cursor.execute("""
-        SELECT maquina_id, equipamento_id
+        SELECT maquina_id, equipamento_id, status
         FROM falhas
         WHERE id = ?
     """, (falha_id,))
@@ -860,6 +873,19 @@ def atualizar_falha(falha_id):
 
     maquina_id = row[0]
     equipamento_id = row[1]
+    status_atual = row[2]
+
+    # Valida a transição antes de qualquer escrita: se for rejeitada,
+    # nenhum campo (nem os demais enviados) é alterado.
+    if "status" in updates:
+
+        resposta_invalida = verificar_transicao(status_atual, updates["status"])
+
+        if resposta_invalida:
+
+            conn.close()
+
+            return resposta_invalida
 
     set_clause = ", ".join([
         f"{campo} = ?"

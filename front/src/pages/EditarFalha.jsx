@@ -3,6 +3,14 @@ import { useNavigate, useParams } from "react-router-dom";
 import "../../css/style.css";
 import { apiFetch } from "../api";
 
+// Espelha TRANSICOES_VALIDAS do backend: a opção atual sempre é exibida.
+const STATUS_PERMITIDOS = {
+  ANALISE: ["ANALISE", "MANUTENCAO", "RESOLVIDA", "CANCELADA"],
+  MANUTENCAO: ["MANUTENCAO", "RESOLVIDA", "CANCELADA"],
+  RESOLVIDA: ["RESOLVIDA"],
+  CANCELADA: ["CANCELADA"]
+};
+
 export default function EditarFalha() {
 
   const navigate = useNavigate();
@@ -12,6 +20,7 @@ export default function EditarFalha() {
   const [tipo, setTipo] = useState("");
   const [gravidade, setGravidade] = useState("");
   const [status, setStatus] = useState("ANALISE");
+  const [statusOriginal, setStatusOriginal] = useState("ANALISE");
   const [data, setData] = useState("");
 
   const [maquina, setMaquina] = useState(null);
@@ -27,6 +36,7 @@ export default function EditarFalha() {
         setTipo(falha.tipo);
         setGravidade(falha.gravidade);
         setStatus(falha.status);
+        setStatusOriginal(falha.status);
         setData(falha.data_ocorrencia);
 
         setMaquina(falha.maquina);
@@ -116,21 +126,11 @@ export default function EditarFalha() {
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
-          <option value="ANALISE">
-            ANALISE
-          </option>
-
-          <option value="MANUTENCAO">
-            MANUTENCAO
-          </option>
-
-          <option value="RESOLVIDA">
-            RESOLVIDA
-          </option>
-
-          <option value="CANCELADA">
-            CANCELADA
-          </option>
+          {(STATUS_PERMITIDOS[statusOriginal] || []).map((opcao) => (
+            <option key={opcao} value={opcao}>
+              {opcao}
+            </option>
+          ))}
         </select>
 
         <button type="submit">
