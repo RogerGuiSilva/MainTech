@@ -129,11 +129,7 @@ Instale as dependencias:
 pip install -r requirements.txt
 ```
 
-Inicialize o banco de dados:
-
-```bash
-python -m app.dataBase.db
-```
+O banco SQLite e as tabelas sao criados automaticamente na primeira execucao.
 
 Opcionalmente, carregue dados iniciais:
 
@@ -165,7 +161,7 @@ cd front
 Instale as dependencias:
 
 ```bash
-npm install
+npm ci
 ```
 
 Inicie o servidor de desenvolvimento:
@@ -320,14 +316,27 @@ O arquivo do banco fica em:
 Back/app/dataBase/app.db
 ```
 
-O script `Back/app/dataBase/db.py` cria as tabelas quando necessario.
+As tabelas sao criadas automaticamente ao iniciar a API (sem apagar dados existentes). O arquivo `app.db` nao e versionado: use os seeds para popular dados de exemplo. Para usar outro arquivo, defina `MAINTECH_DB_PATH`.
 
 ## Observacoes
 
-- O frontend chama a API diretamente em `http://localhost:5000`.
-- Para usar outra porta ou outro host no backend, ajuste as chamadas `fetch` dentro de `front/src/pages`.
+- O frontend chama a API em `http://localhost:5000` por padrao (definido em `front/src/api.js`).
+- Para usar outra URL de API, defina `VITE_API_URL` (veja `front/.env.example`). Variaveis do backend (`FLASK_DEBUG`, `FLASK_HOST`, `FLASK_PORT`, `CORS_ORIGINS`, `MAINTECH_DB_PATH`) estao em `Back/.env.example`; o CORS aceita apenas `http://localhost:5173` por padrao e o debug vem desligado.
+- A API nao possui autenticacao: use apenas em ambiente local.
 - Os scripts de seed ignoram tabelas que ja possuem dados.
-- Nao ha testes automatizados configurados neste repositorio no momento.
+- O backend possui testes automatizados com pytest (veja a secao Testes). O frontend ainda nao tem testes; o CI roda lint e build.
+
+## Testes
+
+Os testes do backend usam um banco SQLite temporario e nao alteram o seu `app.db`:
+
+```bash
+cd Back
+pip install -r requirements-dev.txt
+pytest
+```
+
+O workflow em `.github/workflows/ci.yml` executa os testes do backend e o lint/build do frontend a cada push ou pull request para `main`.
 
 ## Scripts Uteis
 
@@ -344,7 +353,7 @@ No backend:
 
 ```bash
 python main.py
-python -m app.dataBase.db
+pytest
 python -m app.seed_maquinas
 python -m app.seed_equipamentos
 ```
